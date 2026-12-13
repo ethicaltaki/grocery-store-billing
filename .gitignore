@@ -1,0 +1,17 @@
+# Build output
+build/
+cmake-build-*/
+grocery-api
+*.o
+*.exe
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local environment files
+.env
+.env.*
+!.env.example

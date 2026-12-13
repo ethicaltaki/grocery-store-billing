@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(grocery_cpp_backend LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Boost REQUIRED COMPONENTS system)
+find_package(CURL REQUIRED)
+add_executable(grocery-api backend/main.cpp)
+target_link_libraries(grocery-api PRIVATE Boost::system CURL::libcurl)
