@@ -25,7 +25,7 @@ const firebaseConfig = {
 // C++ BACKEND
 // =====================================
 
-const API_BASE = "https://grocery-cpp-website.onrender.com";
+const API_BASE = "https://grocery-store-billing.onrender.com";
 
 // =====================================
 // HELPERS
