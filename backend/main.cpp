@@ -193,9 +193,15 @@ http::response<http::string_body> makeResponse(
     http::response<http::string_body> res{status, version};
     res.set(http::field::server, "GroceryCppBackend");
     res.set(http::field::content_type, "application/json; charset=utf-8");
-    res.set(http::field::access_control_allow_origin, "*");
-    res.set(http::field::access_control_allow_headers, "Authorization, Content-Type");
-    res.set(http::field::access_control_allow_methods, "GET, POST, OPTIONS");
+    // CORS: allow the deployed Netlify frontend to call this API.
+    res.set(http::field::access_control_allow_origin,
+            "https://billingsystem0001.netlify.app");
+    res.set(http::field::access_control_allow_headers,
+            "Authorization, Content-Type");
+    res.set(http::field::access_control_allow_methods,
+            "GET, POST, OPTIONS");
+    res.set(http::field::access_control_max_age, "86400");
+    res.set(http::field::vary, "Origin");
     res.keep_alive(keepAlive);
     res.body() = payload.dump();
     res.prepare_payload();
