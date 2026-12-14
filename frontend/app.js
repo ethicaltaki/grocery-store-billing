@@ -11,7 +11,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 // =====================================
-// FIREBASE CONFIGURATION
+// FIREBASE CONFIGURATION (LOGIN ONLY)
 // =====================================
 
 const firebaseConfig = {
@@ -68,22 +68,17 @@ function showError(message) {
 // =====================================
 
 async function api(path, options = {}) {
-
   const currentUser = auth?.currentUser;
 
   if (!currentUser) {
     throw new Error("Firebase user is not logged in.");
   }
 
-  // Force refresh Firebase ID token
   const token = await currentUser.getIdToken(true);
 
   if (!token) {
     throw new Error("Firebase ID token was not generated.");
   }
-
-  console.log("API REQUEST:", path);
-  console.log("FIREBASE TOKEN AVAILABLE:", !!token);
 
   const headers = new Headers(options.headers || {});
 
@@ -97,22 +92,17 @@ async function api(path, options = {}) {
   });
 
   const responseText = await response.text();
-
   let data;
 
   try {
     data = JSON.parse(responseText);
   } catch {
-    throw new Error(
-      `Invalid backend response. HTTP ${response.status}`
-    );
+    throw new Error(`Invalid backend response. HTTP ${response.status}`);
   }
 
   if (!response.ok) {
     throw new Error(
-      `HTTP ${response.status}: ${
-        data.error || "Backend request failed"
-      }`
+      `HTTP ${response.status}: ${data.error || "Backend request failed"}`
     );
   }
 
@@ -124,15 +114,12 @@ async function api(path, options = {}) {
 // =====================================
 
 function renderProducts() {
-
   const entries = Object.entries(products)
     .sort((a, b) => Number(a[0]) - Number(b[0]));
 
-  $("productCount").textContent =
-    `${entries.length} items`;
+  $("productCount").textContent = `${entries.length} items`;
 
   $("products").innerHTML = entries.map(([id, p]) => {
-
     const qty = cart[id] || 0;
     const stock = Number(p.stock || 0);
 
@@ -143,13 +130,7 @@ function renderProducts() {
           src="${safe(p.imageUrl || "")}"
           alt="${safe(p.name || "Product")}"
           onerror="this.onerror=null;this.src='https://placehold.co/600x400?text=Image+Unavailable'"
-          style="
-            width:100%;
-            height:160px;
-            object-fit:cover;
-            border-radius:10px;
-            margin-bottom:10px;
-          "
+          style="width:100%;height:160px;object-fit:cover;border-radius:10px;margin-bottom:10px;"
         >
 
         <h3>${safe(p.name || "Product")}</h3>
@@ -183,10 +164,7 @@ function renderProducts() {
 
       </article>
     `;
-
-  }).join("") || `
-    <p class="muted">No products available.</p>
-  `;
+  }).join("") || '<p class="muted">No products available.</p>';
 }
 
 // =====================================
@@ -194,14 +172,10 @@ function renderProducts() {
 // =====================================
 
 function renderCart() {
-
-  const entries = Object.entries(cart)
-    .filter(([, q]) => q > 0);
+  const entries = Object.entries(cart).filter(([, q]) => q > 0);
 
   $("cart").innerHTML = entries.length
-
     ? entries.map(([id, q]) => {
-
         const p = products[id] || {};
 
         return `
@@ -218,10 +192,7 @@ function renderCart() {
 
             <div class="qty">
 
-              <button
-                data-act="minus"
-                data-id="${safe(id)}"
-              >−</button>
+              <button data-act="minus" data-id="${safe(id)}">−</button>
 
               <b>${q}</b>
 
@@ -235,15 +206,10 @@ function renderCart() {
 
           </div>
         `;
-
       }).join("")
-
     : '<p class="muted">Cart is empty.</p>';
 
-  const count = entries.reduce(
-    (sum, [, q]) => sum + q,
-    0
-  );
+  const count = entries.reduce((sum, [, q]) => sum + q, 0);
 
   const subtotal = entries.reduce(
     (sum, [id, q]) =>
@@ -266,14 +232,11 @@ function renderCart() {
 // =====================================
 
 function adjust(id, delta) {
-
   const next = (cart[id] || 0) + delta;
 
   if (next < 0) return;
 
-  if (next > Number(products[id]?.stock || 0)) {
-    return;
-  }
+  if (next > Number(products[id]?.stock || 0)) return;
 
   if (next === 0) {
     delete cart[id];
@@ -286,12 +249,8 @@ function adjust(id, delta) {
 }
 
 function bindAdjust(host) {
-
   host.addEventListener("click", event => {
-
-    const button = event.target.closest(
-      "button[data-act]"
-    );
+    const button = event.target.closest("button[data-act]");
 
     if (!button) return;
 
@@ -299,7 +258,6 @@ function bindAdjust(host) {
       button.dataset.id,
       button.dataset.act === "plus" ? 1 : -1
     );
-
   });
 }
 
@@ -307,10 +265,16 @@ bindAdjust($("products"));
 bindAdjust($("cart"));
 
 // =====================================
-// LOAD PRODUCTS
+// RESET INVENTORY + LOAD PRODUCTS
 // =====================================
 
-async function loadProducts() {
+async function loadProducts(resetStock = false) {
+
+  if (resetStock) {
+    await api("/api/reset", {
+      method: "POST"
+    });
+  }
 
   const data = await api("/api/products");
 
@@ -331,60 +295,10 @@ async function loadProducts() {
 }
 
 // =====================================
-// LOAD BILLS
-// =====================================
-
-async function loadBills() {
-
-  const data = await api("/api/bills");
-
-  const bills = Object.entries(data || {})
-    .map(([id, bill]) => ({
-      id,
-      ...bill
-    }))
-    .sort(
-      (a, b) =>
-        Number(b.timestamp || 0) -
-        Number(a.timestamp || 0)
-    )
-    .slice(0, 10);
-
-  $("bills").innerHTML = bills.length
-
-    ? bills.map(b => `
-        <div class="billrow">
-
-          <div>
-            <strong>
-              ${safe(b.customerName || "Customer")}
-            </strong>
-
-            <small>
-              ${new Date(
-                Number(b.timestamp || 0) * 1000
-              ).toLocaleString("en-IN")}
-
-              · ${Number(b.totalItems || 0)} items
-            </small>
-          </div>
-
-          <div class="billamount">
-            ${money(b.finalAmount)}
-          </div>
-
-        </div>
-      `).join("")
-
-    : '<p class="muted">No bills saved yet.</p>';
-}
-
-// =====================================
 // LOGIN
 // =====================================
 
 $("loginForm").addEventListener("submit", async event => {
-
   event.preventDefault();
 
   $("loginError").textContent = "";
@@ -393,7 +307,6 @@ $("loginForm").addEventListener("submit", async event => {
   const password = $("password").value;
 
   try {
-
     const result = await signInWithEmailAndPassword(
       auth,
       email,
@@ -403,13 +316,9 @@ $("loginForm").addEventListener("submit", async event => {
     console.log("FIREBASE LOGIN SUCCESS:", result.user.email);
 
   } catch (error) {
-
     console.error("FIREBASE LOGIN ERROR:", error);
-
     $("loginError").textContent = error.message;
-
   }
-
 });
 
 // =====================================
@@ -417,17 +326,11 @@ $("loginForm").addEventListener("submit", async event => {
 // =====================================
 
 $("logout").addEventListener("click", async () => {
-
   try {
-
     await signOut(auth);
-
   } catch (error) {
-
     showError(error.message);
-
   }
-
 });
 
 // =====================================
@@ -435,22 +338,19 @@ $("logout").addEventListener("click", async () => {
 // =====================================
 
 $("clear").addEventListener("click", () => {
-
   cart = {};
 
   renderProducts();
   renderCart();
 
   $("notice").textContent = "";
-
 });
 
 // =====================================
-// CHECKOUT
+// ONE-TIME CHECKOUT
 // =====================================
 
 $("checkout").addEventListener("click", async () => {
-
   const customerName = $("customer").value.trim();
 
   if (!customerName) {
@@ -461,11 +361,9 @@ $("checkout").addEventListener("click", async () => {
   const items = {};
 
   Object.entries(cart).forEach(([id, qty]) => {
-
     if (qty > 0) {
       items[id] = qty;
     }
-
   });
 
   if (!Object.keys(items).length) return;
@@ -478,7 +376,6 @@ $("checkout").addEventListener("click", async () => {
   showError("");
 
   try {
-
     const result = await api("/api/checkout", {
       method: "POST",
       body: JSON.stringify({
@@ -488,28 +385,23 @@ $("checkout").addEventListener("click", async () => {
     });
 
     showError(
-      `${result.message || "Sale completed!"} ` +
-      `Total: ${money(result.bill?.finalAmount)}`
+      `${result.message || "Sale completed!"} Total: ${money(result.bill?.finalAmount)}`
     );
 
     cart = {};
     $("customer").value = "";
 
-    await loadProducts();
-    await loadBills();
+    // Reload products without resetting stock.
+    await loadProducts(false);
 
   } catch (error) {
-
     console.error("CHECKOUT ERROR:", error);
     showError(error.message);
 
   } finally {
-
     button.textContent = "Complete sale";
     renderCart();
-
   }
-
 });
 
 // =====================================
@@ -517,17 +409,14 @@ $("checkout").addEventListener("click", async () => {
 // =====================================
 
 try {
-
   const app = initializeApp(firebaseConfig);
 
   auth = getAuth(app);
 
   onAuthStateChanged(auth, async current => {
-
     user = current;
 
     if (current) {
-
       $("loginPanel").hidden = true;
       $("dashboard").hidden = false;
 
@@ -537,36 +426,20 @@ try {
       status("Connecting...");
       showError("");
 
+      cart = {};
+
       try {
-
-        await loadProducts();
-
-        try {
-
-          await loadBills();
-
-        } catch (error) {
-
-          console.error("BILLS ERROR:", error);
-
-          showError(
-            "Products loaded, but bills failed: " +
-            error.message
-          );
-
-        }
+        // Reset original stock when a new page session starts.
+        await loadProducts(true);
 
       } catch (error) {
-
         console.error("BACKEND CONNECTION ERROR:", error);
 
         status("Backend connection failed");
         showError(error.message);
-
       }
 
     } else {
-
       $("loginPanel").hidden = false;
       $("dashboard").hidden = true;
 
@@ -574,16 +447,12 @@ try {
 
       products = {};
       cart = {};
-
     }
-
   });
 
 } catch (error) {
-
   console.error("FIREBASE SETUP ERROR:", error);
 
   status("Setup error");
   $("loginError").textContent = error.message;
-
 }
